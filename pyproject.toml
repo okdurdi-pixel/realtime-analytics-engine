@@ -1,0 +1,22 @@
+[build-system]
+requires=["setuptools>=68"]
+build-backend="setuptools.build_meta"
+
+[project]
+name="realtime-analytics-engine"
+version="0.1.0"
+description="Pulseboard: columnar OLAP mini-engine with dictionary encoding, vectorised aggregation, rollups and streaming ingestion"
+requires-python=">=3.11"
+license={text="MIT"}
+authors=[{name="Om Durdi"}]
+dependencies=[]
+
+[tool.setuptools.packages.find]
+where=["src"]
+
+[tool.ruff]
+line-length=100
+target-version="py311"
+
+[tool.ruff.lint]
+select=["E","F","I","UP","B"]

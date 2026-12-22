@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pulseboard — columnar analytics demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#fafafa;--surface:#fff;--border:#e4e4e7;--text:#18181b;--muted:#71717a;--accent:#0f766e;--accent-bg:#f0fdfa}
+  *{box-sizing:border-box;margin:0}
+  body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5}
+  header{border-bottom:1px solid var(--border);background:var(--surface);padding:16px 24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  header svg{flex:none}
+  h1{font-size:18px;font-weight:700;letter-spacing:-.01em}
+  header p{color:var(--muted);font-size:13px}
+  .badge{margin-left:auto;font-family:"IBM Plex Mono",monospace;font-size:11px;border:1px solid var(--border);border-radius:4px;padding:2px 8px;color:var(--muted)}
+  main{max-width:1180px;margin:0 auto;padding:24px;display:grid;grid-template-columns:320px 1fr;gap:16px}
+  @media(max-width:860px){main{grid-template-columns:1fr}}
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px}
+  .panel h2{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:12px}
+  label{display:block;font-size:12px;font-weight:500;color:var(--muted);margin:12px 0 4px}
+  label:first-of-type{margin-top:0}
+  select,input{width:100%;padding:8px;border:1px solid var(--border);border-radius:6px;font:inherit;background:var(--surface);color:var(--text)}
+  button{font:inherit;font-weight:600;border-radius:6px;padding:8px 16px;cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:#fff;width:100%;margin-top:16px}
+  button.secondary{background:var(--surface);color:var(--text);border-color:var(--border);font-weight:500;margin-top:8px}
+  button:hover{opacity:.92}
+  .stack{display:grid;gap:16px;align-content:start}
+  table{width:100%;border-collapse:collapse;font-family:"IBM Plex Mono",monospace;font-size:12.5px}
+  th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--border)}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--muted);font-weight:500}
+  .mono{font-family:"IBM Plex Mono",monospace;font-size:12.5px}
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:640px){.stat-grid{grid-template-columns:1fr}}
+  .stat{border:1px solid var(--border);border-radius:6px;padding:12px}
+  .stat h3{font-size:13px;font-weight:600;margin-bottom:8px}
+  .stat h3 span{color:var(--accent)}
+  .row{display:flex;justify-content:space-between;padding:2px 0;color:var(--muted);font-size:12.5px}
+  .row b{color:var(--text);font-family:"IBM Plex Mono",monospace;font-weight:500}
+  .bar{height:8px;background:#f4f4f5;border:1px solid var(--border);border-radius:4px;margin:8px 0 4px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--accent)}
+  .bar.rowstore i{background:#a1a1aa}
+  .note{color:var(--muted);font-size:12.5px;margin-top:8px}
+  .kv{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #f4f4f5;font-size:12.5px}
+  .kv b{font-family:"IBM Plex Mono",monospace;font-weight:500}
+  .path{font-family:"IBM Plex Mono",monospace;font-size:12px;background:var(--accent-bg);border:1px solid var(--border);border-radius:6px;padding:8px;margin-top:12px}
+  footer{max-width:1180px;margin:0 auto;padding:0 24px 32px;color:var(--muted);font-size:12.5px}
+</style>
+</head>
+<body>
+<header>
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="1.8"><rect x="3" y="4" width="4" height="16" rx="1"/><rect x="10" y="4" width="4" height="16" rx="1"/><rect x="17" y="4" width="4" height="16" rx="1"/></svg>
+  <div>
+    <h1>Pulseboard</h1>
+    <p>Columnar OLAP mini-engine — dictionary encoding, vectorised aggregation, rollups, late events. This page runs the same logic in JavaScript on synthetic data.</p>
+  </div>
+  <span class="badge">stdlib core · demo data synthetic</span>
+</header>
+
+<main>
+  <div class="stack">
+    <section class="panel">
+      <h2>Query console</h2>
+      <label for="groupBy">Group by</label>
+      <select id="groupBy">
+        <option value="country">country</option>
+        <option value="plan">plan</option>
+        <option value="event_type">event_type</option>
+        <option value="device">device</option>
+      </select>
+      <label for="agg">Aggregate</label>
+      <select id="agg">
+        <option value="revenue:sum">sum(revenue)</option>
+        <option value="revenue:avg">avg(revenue)</option>
+        <option value="latency_ms:avg">avg(latency_ms)</option>
+        <option value="latency_ms:max">max(latency_ms)</option>
+        <option value="count:count">count(*)</option>
+      </select>
+      <label for="planFilter">Filter: plan =</label>
+      <select id="planFilter">
+        <option value="">(any)</option>
+        <option>free</option><option selected>pro</option>
+        <option>team</option><option>enterprise</option>
+      </select>
+      <label for="rows">Dataset size</label>
+      <select id="rows">
+        <option value="20000">20,000 events</option>
+        <option value="60000" selected>60,000 events</option>
+        <option value="150000">150,000 events</option>
+      </select>
+      <button id="run">Run query — columnar vs row store</button>
+      <button id="rollupBtn" class="secondary">Run hourly rollup query</button>
+      <div class="path" id="planPath">planner: —</div>
+    </section>
+
+    <section class="panel">
+      <h2>Storage</h2>
+      <div id="storage"></div>
+      <p class="note">Dimensions are dictionary-encoded: each distinct value stored once, one 4-byte code per row. Measures are 8-byte doubles, timestamps 8-byte ints.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Streaming / late events</h2>
+      <div id="stream"></div>
+      <button id="lateOk" class="secondary">Ingest late event (in grace)</button>
+      <button id="lateDrop" class="secondary">Ingest very late event (dropped)</button>
+      <p class="note">Watermark = newest timestamp − 600s. Events behind it but inside a second 600s grace window are accepted and update rollups; older events are dropped and counted.</p>
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="panel">
+      <h2>Scan statistics</h2>
+      <div class="stat-grid">
+        <div class="stat">
+          <h3>Columnar <span id="colPath"></span></h3>
+          <div class="bar"><i id="colBar" style="width:0%"></i></div>
+          <div id="colStats"></div>
+        </div>
+        <div class="stat">
+          <h3>Row store (baseline)</h3>
+          <div class="bar rowstore"><i id="rowBar" style="width:0%"></i></div>
+          <div id="rowStats"></div>
+        </div>
+      </div>
+      <p class="note" id="verdict"></p>
+    </section>
+
+    <section class="panel">
+      <h2>Results</h2>
+      <div id="results"><p class="note">Run a query to see grouped results.</p></div>
+    </section>
+
+    <section class="panel">
+      <h2>How the scan works</h2>
+      <p class="note" style="margin-top:0">The columnar scan reads only the columns the query references. Dimension filters compare integer dictionary codes, not strings. A byte mask is built one column at a time, then only matched rows are aggregated. The row store materialises every field of every row. Bytes touched below is computed from the actual layouts, not estimated from timings.</p>
+    </section>
+  </div>
+</main>
+<footer>Pulseboard demo — synthetic events generated in your browser with a seeded RNG. The Python core in this repo implements the same engine; see README for measured local benchmarks.</footer>
+
+<script>
+"use strict";
+const DIMS = ["country","plan","event_type","device"];
+const MEASURES = ["revenue","latency_ms"];
+const VALUES = {
+  country:["IN","US","DE","BR","JP"], plan:["free","pro","team","enterprise"],
+  event_type:["view","click","signup","purchase"], device:["web","ios","android"]
+};
+function rng(seed){ return function(){ seed=(seed*1103515245+12345)%2147483648; return seed/2147483648; }; }
+
+let events=[], columns={}, dictionaries={}, rollup=new Map(), maxTs=0;
+let lateAccepted=0, lateDropped=0;
+const START=1700000000, LATENESS=600;
+
+function build(n){
+  const rand=rng(42); events=[]; dictionaries={}; columns={};
+  DIMS.forEach(d=>{ dictionaries[d]=new Map(); columns[d]=new Int32Array(n); });
+  MEASURES.forEach(m=>{ columns[m]=new Float64Array(n); });
+  columns.ts=new Float64Array(n);
+  rollup=new Map(); lateAccepted=0; lateDropped=0;
+  for(let i=0;i<n;i++){
+    const e={ts:START+i*2};
+    DIMS.forEach(d=>{ e[d]=VALUES[d][Math.floor(rand()*VALUES[d].length)]; });
+    e.revenue=Math.round(rand()*12000)/100;
+    e.latency_ms=Math.round((5+rand()*445)*10)/10;
+    events.push(e); writeRow(i,e); addRollup(e);
+  }
+  maxTs=events[n-1].ts;
+  renderStorage(); renderStream();
+}
+function writeRow(i,e){
+  columns.ts[i]=e.ts;
+  DIMS.forEach(d=>{
+    if(!dictionaries[d].has(e[d])) dictionaries[d].set(e[d],dictionaries[d].size);
+    columns[d][i]=dictionaries[d].get(e[d]);
+  });
+  MEASURES.forEach(m=>{ columns[m][i]=e[m]; });
+}
+function addRollup(e){
+  const key=Math.floor(e.ts/3600)*3600+"|"+e.country+"|"+e.plan;
+  const cell=rollup.get(key)||{sum:0,count:0};
+  cell.sum+=e.revenue; cell.count++; rollup.set(key,cell);
+}
+function colBytes(name,n){ return n*(DIMS.includes(name)?4:8); }
+function rowBytes(e){
+  let b=8+8*MEASURES.length;
+  DIMS.forEach(d=>{ b+=e[d].length; });
+  return b;
+}
+
+function queryColumnar(groupBy,measure,func,plan){
+  const n=events.length, t0=performance.now();
+  const mask=new Uint8Array(n).fill(1);
+  let touched=[groupBy];
+  if(plan){
+    touched.push("plan");
+    const code=dictionaries.plan.get(plan), col=columns.plan;
+    for(let i=0;i<n;i++) if(col[i]!==code) mask[i]=0;
+  }
+  if(func!=="count") touched.push(measure);
+  touched=[...new Set(touched)];
+  const groups=new Map(); let matched=0;
+  const gcol=columns[groupBy], mcol=columns[measure];
+  const inv=[...dictionaries[groupBy].keys()];
+  for(let i=0;i<n;i++){
+    if(!mask[i]) continue;
+    matched++;
+    const key=inv[gcol[i]];
+    const g=groups.get(key)||{sum:0,count:0,max:-Infinity};
+    g.count++; if(func!=="count"){ g.sum+=mcol[i]; g.max=Math.max(g.max,mcol[i]); }
+    groups.set(key,g);
+  }
+  const bytes=touched.reduce((s,c)=>s+colBytes(c,n),0);
+  return {groups,matched,bytes,touched,ms:performance.now()-t0,scanned:n};
+}
+function queryRow(groupBy,measure,func,plan){
+  const t0=performance.now(); const groups=new Map(); let matched=0,bytes=0;
+  for(const e of events){
+    bytes+=rowBytes(e);
+    if(plan&&e.plan!==plan) continue;
+    matched++;
+    const g=groups.get(e[groupBy])||{sum:0,count:0,max:-Infinity};
+    g.count++; if(func!=="count"){ g.sum+=e[measure]; g.max=Math.max(g.max,e[measure]); }
+    groups.set(e[groupBy],g);
+  }
+  return {groups,matched,bytes,touched:[...DIMS,...MEASURES,"ts"],ms:performance.now()-t0,scanned:events.length};
+}
+function finalise(groups,func){
+  return [...groups.entries()].sort().map(([k,g])=>({
+    key:k, value: func==="count"?g.count : func==="avg"?g.sum/g.count : func==="max"?g.max : g.sum,
+    count:g.count
+  }));
+}
+function statRows(r){
+  return [["rows scanned",r.scanned.toLocaleString()],
+          ["rows matched",r.matched.toLocaleString()],
+          ["columns touched",r.touched.join(", ")],
+          ["bytes touched",r.bytes.toLocaleString()],
+          ["elapsed",r.ms.toFixed(2)+" ms"]]
+    .map(([k,v])=>`<div class="row"><span>${k}</span><b>${v}</b></div>`).join("");
+}
+function renderResults(rows,groupBy,label){
+  document.getElementById("results").innerHTML =
+    `<table><tr><th>${groupBy}</th><th>${label}</th><th>rows</th></tr>`+
+    rows.map(r=>`<tr><td>${r.key}</td><td>${r.value.toLocaleString(undefined,{maximumFractionDigits:2})}</td><td>${r.count.toLocaleString()}</td></tr>`).join("")+
+    "</table>";
+}
+function runQuery(){
+  const groupBy=document.getElementById("groupBy").value;
+  const [measure,func]=document.getElementById("agg").value.split(":");
+  const plan=document.getElementById("planFilter").value;
+  const col=queryColumnar(groupBy,measure,func,plan);
+  const row=queryRow(groupBy,measure,func,plan);
+  document.getElementById("colStats").innerHTML=statRows(col);
+  document.getElementById("rowStats").innerHTML=statRows(row);
+  document.getElementById("colPath").textContent="(raw segments)";
+  const max=Math.max(col.bytes,row.bytes);
+  document.getElementById("colBar").style.width=(col.bytes/max*100)+"%";
+  document.getElementById("rowBar").style.width=(row.bytes/max*100)+"%";
+  document.getElementById("planPath").textContent=
+    "planner: raw scan (filter/group-by not fully covered by rollup, or raw chosen for comparison)";
+  document.getElementById("verdict").textContent=
+    `Columnar touched ${(row.bytes/col.bytes).toFixed(1)}x fewer bytes by reading ${col.touched.length} of 7 columns and comparing dictionary codes.`;
+  renderResults(finalise(col.groups,func),groupBy,`${func}(${measure})`);
+}
+function runRollup(){
+  const t0=performance.now(); const groups=new Map(); let cells=0;
+  for(const [key,cell] of rollup){
+    cells++;
+    const plan=key.split("|")[2];
+    const g=groups.get(plan)||{sum:0,count:0,max:-Infinity};
+    g.sum+=cell.sum; g.count+=cell.count; groups.set(plan,g);
+  }
+  const ms=performance.now()-t0;
+  document.getElementById("colStats").innerHTML=statRows(
+    {scanned:cells,matched:[...groups.values()].reduce((s,g)=>s+g.count,0),
+     touched:["plan","revenue (rollup)"],bytes:cells*64,ms});
+  document.getElementById("colPath").textContent="(rollup)";
+  document.getElementById("planPath").textContent=
+    "planner: rollup — group-by is a subset of rollup dimensions (country, plan), bucket 3600s";
+  document.getElementById("verdict").textContent=
+    `Answered from ${cells.toLocaleString()} pre-aggregated cells instead of scanning ${events.length.toLocaleString()} rows.`;
+  renderResults(finalise(groups,"sum"),"plan","sum(revenue) via rollup");
+}
+function renderStorage(){
+  const n=events.length;
+  const colTotal=[...DIMS,...MEASURES,"ts"].reduce((s,c)=>s+colBytes(c,n),0);
+  const dictBytes=DIMS.reduce((s,d)=>s+[...dictionaries[d].keys()].reduce((a,v)=>a+v.length+8,0),0);
+  const rowTotal=events.reduce((s,e)=>s+rowBytes(e),0);
+  document.getElementById("storage").innerHTML=[
+    ["rows",n.toLocaleString()],
+    ["columnar bytes",(colTotal+dictBytes).toLocaleString()],
+    ["row payload bytes",rowTotal.toLocaleString()],
+    ["dictionary entries",DIMS.map(d=>d+"="+dictionaries[d].size).join(" ")],
+    ["rollup cells",rollup.size.toLocaleString()],
+  ].map(([k,v])=>`<div class="kv"><span>${k}</span><b>${v}</b></div>`).join("");
+}
+function renderStream(){
+  document.getElementById("stream").innerHTML=[
+    ["newest ts",maxTs.toLocaleString()],
+    ["watermark",(maxTs-LATENESS).toLocaleString()],
+    ["late accepted",lateAccepted],["late dropped",lateDropped],
+  ].map(([k,v])=>`<div class="kv"><span>${k}</span><b>${v}</b></div>`).join("");
+}
+function ingestLate(offset){
+  const ts=maxTs-offset, watermark=maxTs-LATENESS;
+  if(ts<watermark-LATENESS){ lateDropped++; }
+  else{
+    if(ts<watermark) lateAccepted++;
+    const e={ts,country:"IN",plan:"pro",event_type:"purchase",device:"web",revenue:49,latency_ms:80};
+    events.push(e); addRollup(e);
+    // grow column arrays by one (demo-scale simplicity)
+    DIMS.forEach(d=>{ const a=new Int32Array(events.length); a.set(columns[d]);
+      if(!dictionaries[d].has(e[d])) dictionaries[d].set(e[d],dictionaries[d].size);
+      a[events.length-1]=dictionaries[d].get(e[d]); columns[d]=a; });
+    [...MEASURES,"ts"].forEach(m=>{ const a=new Float64Array(events.length);
+      a.set(columns[m]); a[events.length-1]=e[m]; columns[m]=a; });
+  }
+  renderStream(); renderStorage();
+}
+document.getElementById("run").addEventListener("click",runQuery);
+document.getElementById("rollupBtn").addEventListener("click",runRollup);
+document.getElementById("rows").addEventListener("change",e=>{ build(+e.target.value); runQuery(); });
+document.getElementById("lateOk").addEventListener("click",()=>ingestLate(900));
+document.getElementById("lateDrop").addEventListener("click",()=>ingestLate(100000));
+build(60000); runQuery();
+</script>
+</body>
+</html>
