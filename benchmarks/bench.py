@@ -35,9 +35,9 @@ def main() -> None:
         q = dict(group_by=["country"],
                  aggregates=[("revenue", "sum"), ("count", "count")],
                  filters=[Filter("plan", "==", "pro")])
-        col_ms, col = timed(lambda: engine.query(**q, prefer_rollup=False))
-        row_ms, row = timed(lambda: row_store.query(**q))
-        roll_ms, rolled = timed(lambda: engine.query(
+        col_ms, col = timed(lambda e=engine, q=q: e.query(**q, prefer_rollup=False))
+        row_ms, row = timed(lambda r=row_store, q=q: r.query(**q))
+        roll_ms, rolled = timed(lambda e=engine: e.query(
             group_by=["country"], aggregates=[("revenue", "sum")], bucket_seconds=3600))
         print(f"n={n:,} ingest={ingest_ms:.1f}ms "
               f"({n / (ingest_ms / 1000):,.0f} events/s)")

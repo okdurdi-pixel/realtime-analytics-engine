@@ -88,7 +88,7 @@ def assert_rows_equal(case, got, want):
                                                 if not isinstance(r[k], float)))
     got, want = norm(got), norm(want)
     case.assertEqual(len(got), len(want), f"{got} vs {want}")
-    for g, w in zip(got, want):
+    for g, w in zip(got, want, strict=False):
         case.assertEqual(set(g), set(w))
         for k in w:
             if isinstance(w[k], float):
@@ -151,7 +151,7 @@ class TestAggregationOracle(unittest.TestCase):
 
     def test_property_random_queries_match_oracle(self):
         rng = random.Random(99)
-        for trial in range(30):
+        for _trial in range(30):
             group_by = rng.sample(DIMS, rng.randint(0, 2))
             measure = rng.choice(MEASURES)
             aggs = [(measure, rng.choice(["sum", "avg", "min", "max"])),

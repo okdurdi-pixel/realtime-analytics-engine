@@ -26,8 +26,9 @@ from __future__ import annotations
 
 import time
 from array import array
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Any, Iterable
+from typing import Any
 
 from .encoding import DictionaryEncoder, codes_array
 
@@ -451,7 +452,8 @@ class ColumnarEngine:
                 acc[1] += int(c)
                 acc[2] = min(acc[2], mn)
                 acc[3] = max(acc[3], mx)
-                stats.rows_matched += int(c) if fn == aggregates[0][1] and m == aggregates[0][0] else 0
+                if fn == aggregates[0][1] and m == aggregates[0][0]:
+                    stats.rows_matched += int(c)
         stats.bytes_touched = stats.rows_scanned * 64  # cell estimate, labelled in README
         rows = self._materialise(groups, group_by, aggregates, bucket_seconds, decode=False)
         return QueryResult(rows=rows, stats=stats)
